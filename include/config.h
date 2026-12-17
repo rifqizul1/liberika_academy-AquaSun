@@ -28,10 +28,14 @@ constexpr int SERVO_PULSE_MIN_US = 500;   // SG90/MG90S typical; adjust to your 
 constexpr int SERVO_PULSE_MAX_US = 2400;
 
 // ===================== INA226 =====================
+// One INA226 on the shared charging input: solar panel + DC generator, joined
+// by Schottky diodes before the charger (docs/wiring_diagram.md). It reads the
+// combined input; the two sources cannot be told apart.
 // VERIFY ON YOUR MODULE: the shunt is the large resistor marked e.g. "R100"
 // (0.100 ohm) or "R010" (0.010 ohm). Full-scale shunt voltage is 81.92 mV, so
 // max measurable current = 0.08192 / INA226_SHUNT_OHM (0.819 A for R100).
-// INA226_MAX_CURRENT_A must be >= panel short-circuit current and <= that limit.
+// INA226_MAX_CURRENT_A must be >= panel short-circuit current + generator max
+// current (both flow through the shunt) and <= that limit.
 constexpr uint8_t INA226_ADDRESS        = 0x40;   // A0=A1=GND
 constexpr float   INA226_SHUNT_OHM      = 0.100f;
 constexpr float   INA226_MAX_CURRENT_A  = 0.80f;

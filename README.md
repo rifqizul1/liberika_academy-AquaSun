@@ -1,18 +1,24 @@
 # AquaSun – Solar Tracker & Monitor Energi
 
 AquaSun adalah alat yang **memutar panel surya mengikuti arah cahaya** dan
-**mengukur listrik yang dihasilkan panel**. Datanya bisa dipantau dari
-**dashboard web** lewat laptop atau HP.
+**mengukur listrik yang dihasilkan panel surya dan generator motor DC**
+(motor DC yang diputar, misalnya oleh kincir air/angin, sehingga menghasilkan listrik).
+Datanya bisa dipantau dari **dashboard web** lewat laptop atau HP.
 
 ```
  2 sensor cahaya (LDR) ─► ESP32 ─► servo (memutar panel)
- Panel surya ─► INA226 ─► ESP32 ─► Wi-Fi ─► Server (backend) ─► Dashboard di browser
+ Panel surya ─┐
+              ├─► INA226 ─► ESP32 ─► Wi-Fi ─► Server (backend) ─► Dashboard di browser
+ Generator DC ─┘
 ```
 
 Cara kerjanya singkat:
 
 1. **ESP32** membaca dua sensor cahaya. Panel diputar dengan servo ke arah sensor yang lebih terang.
-2. Sensor **INA226** mengukur tegangan (V), arus (A), dan daya (W) dari panel.
+2. **Satu sensor INA226** mengukur tegangan (V), arus (A), dan daya (W) **gabungan**
+   dari panel surya dan generator DC, di jalur pengisian baterai.
+   Catatan: karena hanya satu sensor, nilai yang terbaca adalah **total kedua sumber**;
+   kontribusi panel dan generator tidak bisa dipisahkan.
 3. ESP32 mengirim data lewat Wi-Fi ke **backend** (program Python di laptop/PC/Raspberry Pi).
 4. Backend menyimpan data dan menampilkan **dashboard**: angka live, grafik,
    statistik energi, riwayat + ekspor CSV, dan pengaturan perangkat.
@@ -89,8 +95,11 @@ Di README ini, **"folder root"** berarti folder `AquaSun` itu sendiri
 | ESP32 DevKit V1 | 1 | Otak alat |
 | Modul sensor cahaya LDR (yang punya pin AO) | 2 | Mendeteksi arah cahaya |
 | Servo SG90 / MG90S | 1 | Memutar panel |
-| Modul INA226 | 1 | Mengukur tegangan & arus panel |
-| Panel surya | 1 | |
+| Modul INA226 | 1 | Mengukur tegangan & arus gabungan panel + generator |
+| Panel surya | 1 | Sumber energi 1 |
+| Motor DC (dipakai sebagai generator) | 1 | Sumber energi 2: menghasilkan listrik saat porosnya diputar |
+| Dioda bridge / 4× dioda Schottky 1N5819 | 1 set | Penyearah generator, agar + dan − tidak tertukar saat arah putar berubah |
+| Dioda Schottky 1N5819 / SS34 | 2 | Menggabungkan panel & generator tanpa saling mengalirkan arus balik |
 | Power supply 5 V terpisah untuk servo | 1 | **Jangan** ambil daya servo dari pin 3V3 ESP32 |
 | Kapasitor 470–1000 µF | 1 | Dipasang di 5 V servo, meredam lonjakan arus |
 | Kabel USB data (bukan kabel charge saja) | 1 | Untuk upload firmware |
@@ -124,12 +133,26 @@ Ringkasan sambungan ke ESP32:
 | Servo | V+ (merah) | **5 V dari power supply terpisah** |
 | Servo | GND (coklat) | GND power supply **dan** GND ESP32 (ground harus disatukan) |
 
-Pemasangan INA226 pada panel (mengukur keluaran panel):
+Pemasangan INA226 — **satu sensor untuk dua sumber**. Panel dan generator
+digabung lebih dulu lewat dioda, lalu melewati INA226 sebelum masuk charger/baterai:
 
 ```
-Panel (+) ──► INA226 IN+ ──[shunt]── IN- ──► Charger (+)
-Panel (−) ───────────── GND bersama ───────► Charger (−) / GND ESP32
+Panel (+) ───────────────────────────►|── D1 ──┐
+                                               ├──► INA226 IN+ ──[shunt]── IN- ──► Charger (+) ──► Baterai (+)
+Generator DC ──► dioda bridge (+) ───►|── D2 ──┘
+Panel (−) / dioda bridge (−) ──────── GND bersama ───────► Charger (−) / Baterai (−) / GND ESP32
 ```
+
+- **Dioda bridge** membuat keluaran generator selalu + di kabel yang sama,
+  ke arah mana pun porosnya berputar.
+- **D1 dan D2** mencegah arus panel masuk ke generator (yang bisa membuat motor
+  berputar sendiri) dan sebaliknya.
+- Yang terukur: **tegangan jalur input** dan **arus/daya total** dari kedua sumber.
+  Listrik yang dipakai ESP32 dan servo tidak ikut terhitung (diambil dari sisi baterai).
+- **Batas arus berlaku untuk jumlah keduanya:** arus maksimum panel + arus maksimum
+  generator harus ≤ batas shunt (0,8 A untuk shunt R100).
+- **Batas tegangan:** putaran generator yang cepat menaikkan tegangan. Pastikan
+  tetap di bawah tegangan input maksimum charger (TP4056 ±6 V) dan di bawah 36 V (batas INA226).
 
 Gambar dan penjelasan lengkap: **[docs/wiring_diagram.md](docs/wiring_diagram.md)**.
 
@@ -145,7 +168,7 @@ Buka file **`include/config.h`** lalu ubah bagian berikut:
 | `DEFAULT_BACKEND_URL` | `"http://192.168.1.100:8000"` | Alamat IP laptop/PC yang menjalankan server (cara cari IP ada di [langkah 7](#cara-mencari-ip-server)). Bisa juga diisi nanti lewat portal Wi-Fi. |
 | `WIFI_PORTAL_PASSWORD` | `"aquasun123"` | Kata sandi hotspot setup milikmu sendiri (minimal 8 karakter). |
 | `INA226_SHUNT_OHM` | `0.100f` | Lihat tulisan resistor besar di modul INA226: **R100** → `0.100f`, **R010** → `0.010f`. |
-| `INA226_MAX_CURRENT_A` | `0.80f` | Untuk R100 maksimal `0.80f`. Untuk R010 bisa sampai `8.0f`. Harus ≥ arus maksimum panel. |
+| `INA226_MAX_CURRENT_A` | `0.80f` | Untuk R100 maksimal `0.80f`. Untuk R010 bisa sampai `8.0f`. Harus ≥ **arus maksimum panel + arus maksimum generator**. |
 
 > Pengaturan lain (sudut servo, sensitivitas LDR, interval kirim data) **tidak perlu**
 > diubah di sini — bisa diatur dari dashboard tanpa upload ulang.
@@ -216,7 +239,8 @@ AquaSun 1.0.0 (aquasun_001)
 ldr1:2310,ldr2:2105,diff:205,angle:91,dir:toward_ldr1,V:12.310,mA:410.0,W:5.047,Wh:0.0012
 ```
 
-Baris terakhir muncul setiap detik: nilai sensor cahaya, sudut servo, dan listrik panel.
+Baris terakhir muncul setiap detik: nilai sensor cahaya, sudut servo, dan listrik
+gabungan panel + generator (`V`, `mA`, `W`, `Wh`).
 Jika tertulis `[INA226] not found on I2C`, periksa kabel SDA/SCL dan VCC INA226.
 
 ---
@@ -423,7 +447,7 @@ Setelah server berjalan, buka browser (Chrome, Firefox, Edge, Safari):
 
 | Halaman | Isinya |
 |---|---|
-| **Dashboard** | Tegangan, arus, daya, energi hari ini; status ESP32/Wi-Fi/INA226; posisi panel & sensor cahaya; grafik (1 jam – 7 hari); statistik energi harian/mingguan/bulanan |
+| **Dashboard** | Tegangan, arus, daya input (gabungan panel + generator), energi hari ini; status ESP32/Wi-Fi/INA226; posisi panel & sensor cahaya; grafik (1 jam – 7 hari); statistik energi harian/mingguan/bulanan |
 | **History & Export** | Tabel riwayat pengukuran dengan filter tanggal, dan tombol **Export CSV** (bisa dibuka di Excel) |
 | **Device Settings** | Mengubah sudut servo, sensitivitas LDR, interval kirim data, dll. Klik **Save to device** (perlu admin token); ESP32 menerapkannya pada pengiriman data berikutnya |
 
@@ -459,7 +483,9 @@ Klik **Save to device** setelah setiap perubahan.
 | Dashboard: "No telemetry received yet" | ESP32 belum tersambung Wi-Fi, **Backend URL** salah, atau `DEVICE_KEY` beda dengan `AQUASUN_DEVICE_KEY`. Cek Serial Monitor: `[NET] POST failed: 401` = key beda; angka negatif = server tidak terjangkau (cek IP & firewall). |
 | ESP32 Offline padahal sebelumnya Online | ESP32 mati / Wi-Fi putus / server berganti IP. Angka di dashboard adalah data terakhir. |
 | Tegangan/arus tampil `—` | INA226 tidak terbaca → periksa kabel SDA, SCL, VCC, GND. |
-| Arus mentok di ±0,8 A | Shunt R100 sudah batas maksimal → ganti shunt R010 dan ubah `config.h`. |
+| Arus mentok di ±0,8 A | Arus panel + generator melebihi batas shunt R100 → ganti shunt R010 dan ubah `config.h`. |
+| Arus tetap 0 saat generator diputar | Periksa dioda bridge & dioda D2 (arah katoda), dan pastikan tegangan generator lebih dari ±1 V: arusnya melewati 3 dioda Schottky (2 di bridge + D2) yang masing-masing "memakan" ±0,3–0,4 V. |
+| Motor/generator berputar sendiri saat panel terkena cahaya | Dioda D2 belum terpasang atau terbalik — arus panel mengalir balik ke motor. |
 | Servo bergetar / ESP32 restart sendiri | Servo diberi daya dari ESP32 → pakai 5 V terpisah + kapasitor, dan satukan GND. |
 | Simpan pengaturan: "Admin token is wrong" | Isi admin token sama dengan `AQUASUN_ADMIN_TOKEN` saat menyalakan server. |
 | `npm` / `python` tidak dikenal | Software belum terpasang atau belum masuk PATH → pasang ulang (lihat [bagian 1](#1-yang-perlu-disiapkan)), lalu buka terminal baru. |

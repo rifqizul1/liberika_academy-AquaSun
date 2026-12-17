@@ -1,4 +1,5 @@
-// INA226 panel-output measurement and energy integration.
+// INA226 measurement of the combined charging input (solar panel + DC
+// generator) and energy integration.
 #pragma once
 #include <Arduino.h>
 

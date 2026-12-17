@@ -1,4 +1,5 @@
 // AquaSun - single-axis solar tracker + INA226 energy monitor (ESP32).
+// The INA226 measures the combined input of the solar panel and a DC generator.
 //
 // Core 1 (this loop): solar tracking and INA226 sampling, strictly
 // non-blocking (millis()-scheduled, no delay()).

@@ -22,13 +22,27 @@ Firmware: `pio run` must build without errors.
 4. Disable tracking in Settings: the servo holds and `dir:disabled` is shown.
 
 ### INA226 vs multimeter
-1. Measure the panel voltage at INA226 IN−/VBUS with a multimeter; compare with `V`.
+1. Measure the input bus voltage at INA226 IN−/VBUS with a multimeter; compare with `V`.
    Expect within ±1 % + 10 mV.
-2. Put the multimeter (A range) in series with the panel output; compare with `mA`.
+2. Put the multimeter (A range) in series with the combined input line (between
+   the joined diodes D1/D2 and INA226 IN+); compare with `mA`.
    If it is off by a constant factor, the configured shunt value is wrong.
 3. Check `W ≈ V × A` on the dashboard (the firmware computes it this way).
 4. Unplug the INA226 module: within 200 ms the dashboard shows "Not responding"
    and the values show "—". Plug it back in: it recovers within 5 s.
+
+### Two sources: solar panel + DC generator
+1. Cover the panel and keep the generator still: current ≈ 0 mA.
+2. Light the panel only: current rises (panel contribution).
+3. Cover the panel and turn the generator: current rises; turn it in the other
+   direction: current is still positive (the bridge rectifier works).
+4. Both at once: the current is about the larger of the two or their sum,
+   depending on which source has the higher voltage (diode-OR); it never goes
+   negative while the INA226 sits before the charger.
+5. With the panel lit and the generator still, the generator shaft must not
+   start turning by itself (D2 blocks the panel from driving it as a motor).
+6. Spin the generator as fast as it will ever run and check with a multimeter
+   that the input bus stays below the charger's maximum input voltage and 36 V.
 
 ### Energy accumulation
 1. Use a steady load/light so power is constant (e.g. P = 1.00 W).
