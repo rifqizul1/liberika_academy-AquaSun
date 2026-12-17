@@ -98,7 +98,7 @@ export default function App() {
         </nav>
         <div className="m-3 rounded-xl bg-sun-soft p-4 text-xs text-muted ring-1 ring-sun-light/40">
           <div className="mb-1 font-medium text-text">{live.latest?.device_id ?? "No device yet"}</div>
-          ESP32 · INA226 · 2× LDR · Servo
+          ESP32 · INA226 · 2× LDR · Servo · DC generator
           {live.latest?.firmware_version && <div className="mt-2">Firmware {live.latest.firmware_version}</div>}
         </div>
       </aside>

@@ -37,7 +37,7 @@ export function EnergyStats({ stats, error }: { stats: StatsResponse | null; err
         <Stat label="Average voltage" value={fmt(today?.avg_voltage, 2)} unit="V" />
         <Stat label="Average current" value={fmt(today?.avg_current, 3)} unit="A" />
       </div>
-      <p className="mt-3 text-xs text-muted">Measured at the panel output, before the charger.</p>
+      <p className="mt-3 text-xs text-muted">Combined input from the solar panel and DC generator, measured before the charger. The two sources are not measured separately.</p>
     </Panel>
   );
 }

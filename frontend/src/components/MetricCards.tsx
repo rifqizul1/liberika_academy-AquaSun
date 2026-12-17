@@ -63,15 +63,20 @@ export function MetricCards({ live, energyTodayWh }: { live: LiveState; energyTo
   const energy = fmtEnergy(energyTodayWh);
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-      <Card label="Voltage" icon={Gauge} value={fmt(t?.voltage, 2)} unit="V" color="--c-voltage" stale={stale}
-        note={sensorNote} trend={mk(diff(t?.voltage, p?.voltage), 2, "V")} />
-      <Card label="Current" icon={Activity} value={fmt(t?.current, 3)} unit="A" color="--c-current" stale={stale}
-        note={sensorNote} trend={mk(diff(t?.current, p?.current), 3, "A")} />
-      <Card label="Power" icon={Zap} value={fmt(t?.power, 2)} unit="W" color="--c-power" stale={stale}
-        note={sensorNote} trend={mk(diff(t?.power, p?.power), 2, "W")} />
-      <Card label="Energy today" icon={BatteryCharging} value={energy.value} unit={energy.unit} color="--c-energy" stale={stale}
-        note={t ? `Device counter since boot: ${fmtEnergy(t.energy_wh).value} ${fmtEnergy(t.energy_wh).unit}` : undefined} />
-    </div>
+    <section aria-labelledby="input-heading" className="space-y-2">
+      <p id="input-heading" className="text-xs text-muted">
+        Combined input from the <span className="font-medium text-text">solar panel + DC generator</span>, measured by one INA226 before the charger.
+      </p>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Card label="Input voltage" icon={Gauge} value={fmt(t?.voltage, 2)} unit="V" color="--c-voltage" stale={stale}
+          note={sensorNote} trend={mk(diff(t?.voltage, p?.voltage), 2, "V")} />
+        <Card label="Input current" icon={Activity} value={fmt(t?.current, 3)} unit="A" color="--c-current" stale={stale}
+          note={sensorNote} trend={mk(diff(t?.current, p?.current), 3, "A")} />
+        <Card label="Input power" icon={Zap} value={fmt(t?.power, 2)} unit="W" color="--c-power" stale={stale}
+          note={sensorNote} trend={mk(diff(t?.power, p?.power), 2, "W")} />
+        <Card label="Energy today" icon={BatteryCharging} value={energy.value} unit={energy.unit} color="--c-energy" stale={stale}
+          note={t ? `Device counter since boot: ${fmtEnergy(t.energy_wh).value} ${fmtEnergy(t.energy_wh).unit}` : undefined} />
+      </div>
+    </section>
   );
 }

@@ -69,7 +69,7 @@ export function Charts({ tick }: { tick: number }) {
     <Panel
       title="Real-time charts"
       description={data
-        ? `Averaged per ${data.bucket_ms >= 60000 ? `${data.bucket_ms / 60000} min` : `${data.bucket_ms / 1000} s`} · gaps mean no data was received`
+        ? `Panel + generator input · averaged per ${data.bucket_ms >= 60000 ? `${data.bucket_ms / 60000} min` : `${data.bucket_ms / 1000} s`} · gaps mean no data was received`
         : undefined}
       actions={<Segmented label="Time range" value={range} options={RANGES} onChange={setRange} />}
     >

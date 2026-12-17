@@ -112,7 +112,7 @@ export function History() {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-muted">“—” = INA226 was not responding for that sample (no value recorded).</p>
+        <p className="mt-2 text-xs text-muted">Voltage, current and power are the combined input of the solar panel and DC generator. “—” = INA226 was not responding for that sample (no value recorded).</p>
         <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Pagination">
           <button disabled={page <= 1} onClick={() => setPage(page - 1)}
             className={btnOutline}>← Newer</button>
