@@ -1,0 +1,14 @@
+{
+  ".vscode/extensions.json": {
+    "mtime": 1797404037.410044,
+    "seen": 1797404160.7677794,
+    "ast_hash": "271e65ec0f2fcc8a13ad8bda72704cff",
+    "semantic_hash": "271e65ec0f2fcc8a13ad8bda72704cff"
+  },
+  "src/main.cpp": {
+    "mtime": 1796469845.278016,
+    "seen": 1797404160.7677853,
+    "ast_hash": "2e21e51f3aeab70cd17a6eb47746f6b7",
+    "semantic_hash": "2e21e51f3aeab70cd17a6eb47746f6b7"
+  }
+}
