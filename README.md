@@ -23,16 +23,60 @@ Cara kerjanya singkat:
 
 ## Daftar isi
 
+0. [Dasar: membuka terminal di folder yang benar](#0-dasar-membuka-terminal-di-folder-yang-benar)
 1. [Yang perlu disiapkan](#1-yang-perlu-disiapkan)
 2. [Merangkai hardware](#2-merangkai-hardware)
 3. [Mengatur konfigurasi firmware](#3-mengatur-konfigurasi-firmware)
 4. [Build & upload firmware ke ESP32](#4-build--upload-firmware-ke-esp32)
 5. [Menjalankan server & dashboard](#5-menjalankan-server--dashboard)
+   - [5.1 Persiapan pertama kali](#51-persiapan-pertama-kali-cukup-sekali)
+   - [5.2 Mode biasa (port 8000)](#52-mode-biasa--menjalankan-dashboard-untuk-dipakai-1-terminal)
+   - [5.3 Mode development `npm run dev` (port 5173)](#53-mode-development--npm-run-dev-saat-mengedit-tampilan-2-terminal)
+   - [5.4 Pengaturan server lain](#54-pengaturan-server-lain-opsional)
 6. [Menghubungkan ESP32 ke Wi-Fi](#6-menghubungkan-esp32-ke-wi-fi)
 7. [Mengakses dashboard](#7-mengakses-dashboard)
 8. [Kalibrasi arah tracking](#8-kalibrasi-arah-tracking)
 9. [Masalah yang sering terjadi](#9-masalah-yang-sering-terjadi)
+- [Kumpulan perintah penting](#kumpulan-perintah-penting)
 10. [Struktur folder & dokumen lanjutan](#10-struktur-folder--dokumen-lanjutan)
+
+---
+
+## 0. Dasar: membuka terminal di folder yang benar
+
+Hampir semua langkah di README ini dijalankan lewat **terminal**
+(layar hitam tempat mengetik perintah). Hal terpenting: **perintah harus
+dijalankan dari folder yang benar**.
+
+**Cara membuka terminal:**
+
+| Cara | Langkah |
+|---|---|
+| Dari VS Code (disarankan) | Buka folder `AquaSun` di VS Code → menu **Terminal → New Terminal**. Terminal otomatis berada di folder `AquaSun`. |
+| Linux | Buka aplikasi **Terminal**, lalu `cd` ke folder project. |
+| macOS | Buka **Terminal** (Cmd+Spasi → ketik "Terminal"), lalu `cd` ke folder project. |
+| Windows | Buka **PowerShell**, lalu `cd` ke folder project. Atau di File Explorer buka folder `AquaSun` → klik kanan → **Open in Terminal**. |
+
+**Perintah dasar yang akan sering dipakai:**
+
+| Perintah | Arti |
+|---|---|
+| `cd frontend` | Masuk ke folder `frontend` |
+| `cd ..` | Naik satu folder (kembali ke folder induk) |
+| `cd ../backend` | Naik satu folder lalu masuk ke `backend` (Windows: `cd ..\backend`) |
+| `pwd` (Windows: `Get-Location`) | Menampilkan folder tempat kamu berada sekarang |
+| `ls` (Windows: `dir`) | Melihat isi folder |
+| **Ctrl + C** | Menghentikan program yang sedang berjalan di terminal |
+
+Contoh: jika project disimpan di `Documents/PlatformIO/Projects/AquaSun`:
+
+```bash
+cd ~/Documents/PlatformIO/Projects/AquaSun        # Linux / macOS
+cd $HOME\Documents\PlatformIO\Projects\AquaSun    # Windows PowerShell
+```
+
+Di README ini, **"folder root"** berarti folder `AquaSun` itu sendiri
+(yang berisi `platformio.ini`, `frontend/`, dan `backend/`).
 
 ---
 
@@ -135,17 +179,31 @@ Buka file **`include/config.h`** lalu ubah bagian berikut:
 
 ### Cara B — lewat terminal
 
-Jalankan dari folder `AquaSun`:
+Semua perintah firmware dijalankan dari **folder root** (`AquaSun`, tempat
+file `platformio.ini` berada).
 
 ```bash
-pio run                   # build
-pio run -t upload         # upload ke ESP32
-pio device monitor        # serial monitor (keluar: Ctrl+C)
+cd ~/Documents/PlatformIO/Projects/AquaSun   # 1. masuk ke folder root project
+pio run                                      # 2. build
+pio run -t upload                            # 3. upload ke ESP32 (kabel USB tersambung)
+pio device monitor                           # 4. buka serial monitor
 ```
+
+| Perintah | Fungsi | Tanda berhasil |
+|---|---|---|
+| `pio run` | Build firmware. Pertama kali akan mengunduh platform ESP32 & library (butuh internet, bisa beberapa menit). | `[SUCCESS]` + info pemakaian RAM & Flash |
+| `pio run -t upload` | Build (jika perlu) lalu upload ke ESP32 | `Hard resetting via RTS pin...` lalu `[SUCCESS]` |
+| `pio device monitor` | Melihat pesan dari ESP32 (115200 baud). Keluar dengan **Ctrl + C**. | Pesan `AquaSun 1.0.0 ...` muncul |
+| `pio device list` | Melihat daftar port USB (berguna jika ESP32 tidak terdeteksi) | Muncul `/dev/ttyUSB0` (Linux), `/dev/cu.usbserial-...` (macOS) atau `COM3` (Windows) |
+| `pio run -t upload --upload-port COM3` | Upload ke port tertentu bila ada beberapa perangkat | `[SUCCESS]` |
+| `pio run -t clean` | Menghapus hasil build lama (jika build bermasalah), lalu jalankan `pio run` lagi | — |
+
+> **Serial monitor dan upload tidak bisa jalan bersamaan.** Tutup serial monitor
+> (Ctrl + C) sebelum upload, karena keduanya memakai port USB yang sama.
 
 > Jika perintah `pio` tidak ditemukan, pakai terminal bawaan PlatformIO di VS Code
 > (ikon semut → **Miscellaneous → New Terminal**), atau di Linux/macOS pakai
-> `~/.platformio/penv/bin/pio`.
+> `~/.platformio/penv/bin/pio` (contoh: `~/.platformio/penv/bin/pio run`).
 
 ### Tanda firmware berjalan normal
 
@@ -165,61 +223,78 @@ Jika tertulis `[INA226] not found on I2C`, periksa kabel SDA/SCL dan VCC INA226.
 
 ## 5. Menjalankan server & dashboard
 
-Server (backend) adalah program yang **menerima data dari ESP32** dan
-**menampilkan dashboard**. Jalankan di laptop/PC/Raspberry Pi yang
-**terhubung ke Wi-Fi yang sama** dengan ESP32.
+Bagian ini terdiri dari dua program:
 
-### Langkah pertama kali (sekali saja)
+| Program | Folder | Fungsi |
+|---|---|---|
+| **Backend** (Python) | `backend/` | Menerima data dari ESP32, menyimpan ke database, dan menyajikan dashboard di port **8000** |
+| **Frontend** (dashboard React) | `frontend/` | Tampilan dashboard. Perlu **di-build** dulu (`npm run build`) agar bisa disajikan backend, atau dijalankan langsung dengan `npm run dev` saat mengedit tampilan |
 
-**Linux / macOS:**
+Jalankan di laptop/PC/Raspberry Pi yang **terhubung ke Wi-Fi yang sama**
+dengan ESP32.
+
+### 5.1 Persiapan pertama kali (cukup sekali)
+
+**Langkah 1 — siapkan dashboard (folder `frontend`)**
 
 ```bash
-# 1. Bangun dashboard
-cd frontend
-npm install
-npm run build
-
-# 2. Siapkan backend
-cd ../backend
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+cd ~/Documents/PlatformIO/Projects/AquaSun   # masuk ke folder root
+cd frontend                                  # masuk ke folder frontend
+npm install                                  # unduh library dashboard (butuh internet)
+npm run build                                # build dashboard
 ```
 
-**Windows (PowerShell):**
+| Perintah | Fungsi | Tanda berhasil |
+|---|---|---|
+| `npm install` | Mengunduh semua library dashboard ke folder `frontend/node_modules`. Cukup sekali (ulangi jika `package.json` berubah). | `added ... packages` dan `found 0 vulnerabilities` |
+| `npm run build` | Mengubah kode dashboard menjadi file siap pakai di folder `frontend/dist`. Backend menyajikan folder ini. | `✓ built in ...ms` |
+
+**Langkah 2 — siapkan backend (folder `backend`)**
+
+Linux / macOS:
+
+```bash
+cd ../backend                                # dari frontend pindah ke backend
+python3 -m venv .venv                        # buat "virtual environment" Python
+.venv/bin/pip install -r requirements.txt    # pasang library backend
+```
+
+Windows (PowerShell):
 
 ```powershell
-# 1. Bangun dashboard
-cd frontend
-npm install
-npm run build
-
-# 2. Siapkan backend
 cd ..\backend
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 ```
 
-### Menyalakan server (setiap kali mau dipakai)
+| Perintah | Fungsi |
+|---|---|
+| `python3 -m venv .venv` | Membuat folder `.venv` berisi Python khusus project ini, agar library-nya tidak bercampur dengan Python sistem |
+| `pip install -r requirements.txt` | Memasang library backend (FastAPI, Uvicorn) ke dalam `.venv`. Berhasil jika diakhiri `Successfully installed ...` |
 
-Ganti `aquasun-rahasia-123` dengan `DEVICE_KEY` yang kamu isi di `config.h`,
-dan `admin-ku` dengan kata sandi admin pilihanmu (dipakai untuk menyimpan pengaturan
-dari dashboard).
+### 5.2 Mode biasa — menjalankan dashboard untuk dipakai (1 terminal)
 
-**Linux / macOS:**
+Ini cara sehari-hari. Hanya **backend** yang dijalankan; dashboard ikut
+tersedia di alamat yang sama.
+
+Linux / macOS:
 
 ```bash
-cd backend
+cd ~/Documents/PlatformIO/Projects/AquaSun/backend
 AQUASUN_DEVICE_KEY=aquasun-rahasia-123 AQUASUN_ADMIN_TOKEN=admin-ku .venv/bin/python main.py
 ```
 
-**Windows (PowerShell):**
+Windows (PowerShell):
 
 ```powershell
-cd backend
+cd $HOME\Documents\PlatformIO\Projects\AquaSun\backend
 $env:AQUASUN_DEVICE_KEY="aquasun-rahasia-123"
 $env:AQUASUN_ADMIN_TOKEN="admin-ku"
 .venv\Scripts\python main.py
 ```
+
+- Ganti `aquasun-rahasia-123` dengan `DEVICE_KEY` yang kamu isi di `include/config.h`.
+- Ganti `admin-ku` dengan kata sandi admin pilihanmu (dipakai saat menyimpan pengaturan dari dashboard).
 
 Server siap jika muncul:
 
@@ -227,18 +302,77 @@ Server siap jika muncul:
 INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
 ```
 
-Biarkan terminal ini tetap terbuka. Untuk mematikan server tekan **Ctrl+C**.
+Lalu buka **http://localhost:8000** di browser. **Biarkan terminal tetap
+terbuka** selama dashboard dipakai; menutup terminal = mematikan server.
+Untuk mematikan server, tekan **Ctrl + C** di terminal tersebut.
 
 > **Penting:** `AQUASUN_DEVICE_KEY` harus **sama persis** dengan `DEVICE_KEY` di
 > `include/config.h`. Jika berbeda, data dari ESP32 akan ditolak.
 
-Pengaturan server lain (opsional):
+> **Alternatif: mengaktifkan venv.** Daripada mengetik `.venv/bin/python`, kamu bisa
+> menjalankan `source .venv/bin/activate` (Windows: `.venv\Scripts\Activate.ps1`)
+> sekali; awalan `(.venv)` akan muncul di terminal, lalu cukup ketik `python main.py`.
+> Keluar dari venv dengan `deactivate`.
+
+### 5.3 Mode development — `npm run dev` saat mengedit tampilan (2 terminal)
+
+Gunakan mode ini jika kamu **mengubah kode dashboard** di folder
+`frontend/src`. Setiap kali file disimpan, tampilan di browser langsung
+berubah tanpa perlu build ulang.
+
+Butuh **dua terminal yang berjalan bersamaan**
+(di VS Code: klik ikon **+** di panel terminal untuk membuka terminal kedua).
+
+**Terminal 1 — backend** (tetap dibutuhkan, karena data berasal dari sini):
+
+```bash
+cd ~/Documents/PlatformIO/Projects/AquaSun/backend
+AQUASUN_DEVICE_KEY=aquasun-rahasia-123 AQUASUN_ADMIN_TOKEN=admin-ku .venv/bin/python main.py
+```
+
+**Terminal 2 — dashboard mode development:**
+
+```bash
+cd ~/Documents/PlatformIO/Projects/AquaSun/frontend
+npm run dev
+```
+
+Tanda berhasil di terminal 2:
+
+```
+  VITE v8.x.x  ready in 300 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: http://192.168.1.10:5173/
+```
+
+Buka **http://localhost:5173** (bukan 8000). Alamat `Network` bisa dibuka
+dari HP di Wi-Fi yang sama.
+
+| | Mode biasa (5.2) | Mode development (5.3) |
+|---|---|---|
+| Alamat dashboard | `http://localhost:8000` | `http://localhost:5173` |
+| Terminal yang jalan | 1 (backend) | 2 (backend + `npm run dev`) |
+| Perubahan kode dashboard | Harus `npm run build` lalu refresh browser | Langsung tampil otomatis |
+| Cocok untuk | Pemakaian sehari-hari | Mengedit tampilan |
+
+> Di mode development, permintaan data (`/api` dan `/ws`) diteruskan otomatis ke
+> backend di port 8000. Jika backend berjalan di port/komputer lain, jalankan
+> `AQUASUN_BACKEND=http://192.168.1.10:8000 npm run dev`.
+
+**Setelah selesai mengedit:** hentikan `npm run dev` (Ctrl + C), lalu
+jalankan `npm run build` di folder `frontend` agar perubahan juga muncul di
+mode biasa (port 8000). Backend tidak perlu dimatikan — cukup refresh browser.
+
+### 5.4 Pengaturan server lain (opsional)
+
+Ditulis di depan perintah menjalankan backend, sama seperti `AQUASUN_DEVICE_KEY`:
 
 | Variabel | Nilai awal | Fungsi |
 |---|---|---|
-| `AQUASUN_PORT` | `8000` | Port server |
-| `AQUASUN_DB` | `aquasun.db` | Lokasi file database |
-| `AQUASUN_DEVICE_ID` | `aquasun_001` | ID perangkat yang ditampilkan (sama dengan `DEVICE_ID` di `config.h`) |
+| `AQUASUN_PORT` | `8000` | Port server. Contoh: `AQUASUN_PORT=9000 ... .venv/bin/python main.py` |
+| `AQUASUN_DB` | `aquasun.db` | Lokasi file database (default di folder `backend`) |
+| `AQUASUN_DEVICE_ID` | `aquasun_001` | ID perangkat yang ditampilkan (harus sama dengan `DEVICE_ID` di `config.h`) |
 
 ---
 
@@ -334,6 +468,70 @@ Panduan pengujian lebih lengkap: **[docs/testing.md](docs/testing.md)**.
 
 ---
 
+## Kumpulan perintah penting
+
+Ringkasan semua perintah, dikelompokkan menurut **folder tempat menjalankannya**.
+Contoh di bawah memakai Linux/macOS; untuk Windows lihat catatan di bawah tabel.
+
+### Di folder root (`AquaSun/`) — firmware ESP32
+
+| Tujuan | Perintah |
+|---|---|
+| Build firmware | `pio run` |
+| Upload ke ESP32 | `pio run -t upload` |
+| Lihat pesan ESP32 | `pio device monitor` (keluar: Ctrl + C) |
+| Lihat port USB | `pio device list` |
+| Bersihkan hasil build | `pio run -t clean` |
+
+### Di folder `frontend/` — dashboard
+
+| Tujuan | Perintah | Kapan |
+|---|---|---|
+| Pasang library | `npm install` | Pertama kali, atau setelah `package.json` berubah |
+| Mode development | `npm run dev` | Saat mengedit tampilan (buka `http://localhost:5173`) |
+| Build dashboard | `npm run build` | Setelah selesai mengedit, agar tampil di port 8000 |
+
+### Di folder `backend/` — server
+
+| Tujuan | Perintah | Kapan |
+|---|---|---|
+| Buat virtual environment | `python3 -m venv .venv` | Pertama kali |
+| Pasang library | `.venv/bin/pip install -r requirements.txt` | Pertama kali |
+| Jalankan server | `AQUASUN_DEVICE_KEY=... AQUASUN_ADMIN_TOKEN=... .venv/bin/python main.py` | Setiap kali mau memakai dashboard |
+| Pasang library tes | `.venv/bin/pip install -r requirements-dev.txt` | Sekali, sebelum menjalankan tes |
+| Jalankan tes | `.venv/bin/python -m pytest` | Setelah mengubah kode backend |
+| Mulai dari database kosong | Matikan server, hapus file `aquasun.db`, lalu jalankan server lagi | Jika ingin menghapus semua data lama |
+
+**Windows:** ganti `.venv/bin/` dengan `.venv\Scripts\`, `python3` dengan
+`python`, dan isi variabel lingkungan dengan `$env:NAMA="nilai"` di baris
+terpisah sebelum menjalankan `.venv\Scripts\python main.py`.
+
+### Urutan singkat dari nol sampai dashboard tampil
+
+```bash
+# 1. Firmware (folder root)
+cd ~/Documents/PlatformIO/Projects/AquaSun
+pio run -t upload
+
+# 2. Dashboard (folder frontend) — sekali saja
+cd frontend
+npm install
+npm run build
+
+# 3. Backend (folder backend) — persiapan sekali saja
+cd ../backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+
+# 4. Jalankan server (setiap kali)
+AQUASUN_DEVICE_KEY=aquasun-rahasia-123 AQUASUN_ADMIN_TOKEN=admin-ku .venv/bin/python main.py
+
+# 5. Buka http://localhost:8000 di browser
+# 6. Hubungkan ESP32 ke Wi-Fi lewat hotspot "AquaSun-Setup" (bagian 6)
+```
+
+---
+
 ## 10. Struktur folder & dokumen lanjutan
 
 ```
@@ -356,11 +554,8 @@ AquaSun/
 
 ### Untuk pengembang
 
-- **Mode pengembangan dashboard** (tampilan langsung berubah saat kode diedit):
-  jalankan server seperti biasa, lalu di terminal lain `cd frontend && npm run dev`,
-  buka **http://localhost:5173**.
-  Setelah selesai mengedit, jalankan `npm run build` agar perubahan muncul di port 8000.
-- **Tes backend:** `cd backend && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m pytest`
+- Mengedit tampilan dashboard: lihat [5.3 Mode development](#53-mode-development--npm-run-dev-saat-mengedit-tampilan-2-terminal).
+- Menjalankan tes backend: lihat [Kumpulan perintah penting](#kumpulan-perintah-penting).
 
 ### Ringkasan API
 
