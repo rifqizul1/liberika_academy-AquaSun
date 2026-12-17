@@ -1,23 +1,19 @@
 """AquaSun backend: telemetry ingest, history, stats, config, WebSocket, dashboard."""
 
 import csv
-import hmac
 import io
-import logging
 import os
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import db
 from .models import DeviceConfig, TelemetryIn
-
-log = logging.getLogger("aquasun")
 
 RANGES = {  # range -> (duration, bucket) ; ~360 points per chart
     "1h": (timedelta(hours=1), 10_000),
@@ -56,33 +52,17 @@ class Hub:
                 self.clients.discard(ws)
 
 
-def create_app(db_path: str | None = None, device_key: str | None = None,
-               admin_token: str | None = None, static_dir: str | None = None) -> FastAPI:
+def create_app(db_path: str | None = None, static_dir: str | None = None) -> FastAPI:
     db_path = db_path or os.environ.get("AQUASUN_DB", "aquasun.db")
-    device_key = device_key or os.environ.get("AQUASUN_DEVICE_KEY", "change-me-device-key")
-    admin_token = admin_token if admin_token is not None else os.environ.get("AQUASUN_ADMIN_TOKEN", "")
     default_device = os.environ.get("AQUASUN_DEVICE_ID", "aquasun_001")
     static_path = Path(static_dir or os.environ.get(
         "AQUASUN_STATIC", Path(__file__).resolve().parents[2] / "frontend" / "dist"))
-
-    if device_key == "change-me-device-key":
-        log.warning("AQUASUN_DEVICE_KEY is the default value; change it here and in include/config.h")
-    if not admin_token:
-        log.warning("AQUASUN_ADMIN_TOKEN not set: anyone on the network can change device settings")
 
     # Single connection used only from the event-loop thread (all endpoints
     # touching it are async); CSV export streams on its own connection.
     conn = db.connect(db_path)
     hub = Hub()
     app = FastAPI(title="AquaSun API")
-
-    def require_device(x_device_key: str = Header(default="")):
-        if not hmac.compare_digest(x_device_key.encode(), device_key.encode()):
-            raise HTTPException(401, "invalid device key")
-
-    def require_admin(x_admin_token: str = Header(default="")):
-        if admin_token and not hmac.compare_digest(x_admin_token.encode(), admin_token.encode()):
-            raise HTTPException(401, "invalid admin token")
 
     def stale_after_ms(device_id: str) -> int:
         _, cfg = db.get_config(conn, device_id)
@@ -93,7 +73,7 @@ def create_app(db_path: str | None = None, device_key: str | None = None,
         return None if row is None else {**row, "timestamp": iso(row["ts"])}
 
     # ---------------- device ----------------
-    @app.post("/api/telemetry", dependencies=[Depends(require_device)])
+    @app.post("/api/telemetry")
     async def ingest(t: TelemetryIn):
         row = db.insert_telemetry(conn, t, db.now_ms())
         await hub.broadcast({"type": "telemetry", "data": with_iso(row)})
@@ -173,10 +153,9 @@ def create_app(db_path: str | None = None, device_key: str | None = None,
             "config": (cfg or DeviceConfig()).model_dump(),
             "is_default": cfg is None,
             "device_config_version": rows[0]["config_version"] if rows else None,
-            "admin_token_required": bool(admin_token),
         }
 
-    @app.put("/api/config", dependencies=[Depends(require_admin)])
+    @app.put("/api/config")
     async def put_config(cfg: DeviceConfig, device_id: str = default_device):
         version = db.put_config(conn, device_id, cfg)
         await hub.broadcast({"type": "config", "data": {"config_version": version}})

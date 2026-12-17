@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, type ConfigResponse, type DeviceConfig } from "../api";
+import { api, type ConfigResponse, type DeviceConfig } from "../api";
 import { Notice, Panel, btnOutline, btnPrimary } from "../components/ui";
 
 type NumKey = { [K in keyof DeviceConfig]: DeviceConfig[K] extends number ? K : never }[keyof DeviceConfig];
@@ -25,7 +25,7 @@ const BOOL_FIELDS: { key: BoolKey; label: string; help: string }[] = [
 const FIRMWARE_ONLY: [string, string][] = [
   ["Wi-Fi SSID / password", "Setup portal: join the “AquaSun-Setup” access point (opens when the saved network is unreachable)"],
   ["Backend URL", "Setup portal, or DEFAULT_BACKEND_URL in include/config.h"],
-  ["Device ID & device key", "DEVICE_ID, DEVICE_KEY in include/config.h"],
+  ["Device ID", "DEVICE_ID in include/config.h"],
   ["Pin assignments", "PIN_* in include/config.h"],
   ["INA226 shunt resistance & max current", "INA226_SHUNT_OHM, INA226_MAX_CURRENT_A in include/config.h"],
   ["INA226 address, averaging, read interval", "include/config.h, src/energy_monitor.cpp"],
@@ -46,7 +46,6 @@ function validate(c: DeviceConfig): string | null {
 export function Settings() {
   const [resp, setResp] = useState<ConfigResponse | null>(null);
   const [cfg, setCfg] = useState<DeviceConfig | null>(null);
-  const [token, setToken] = useState(() => sessionStorage.getItem("aquasun_admin") ?? "");
   const [status, setStatus] = useState<{ tone: "ok" | "bad"; msg: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -66,13 +65,11 @@ export function Settings() {
     if (error) return;
     setSaving(true);
     try {
-      sessionStorage.setItem("aquasun_admin", token);
-      await api.saveConfig(cfg, token);
+      await api.saveConfig(cfg);
       setStatus({ tone: "ok", msg: "Saved. The device applies it with its next telemetry upload." });
       await load();
     } catch (err) {
-      const msg = err instanceof ApiError && err.status === 401 ? "Admin token is wrong." : (err as Error).message;
-      setStatus({ tone: "bad", msg: `Not saved: ${msg}` });
+      setStatus({ tone: "bad", msg: `Not saved: ${(err as Error).message}` });
     } finally {
       setSaving(false);
     }
@@ -111,12 +108,6 @@ export function Settings() {
               </label>
             ))}
           </div>
-          {resp.admin_token_required && (
-            <label className="mt-4 flex flex-col gap-1.5 text-xs font-medium text-muted">
-              Admin token
-              <input type="password" autoComplete="current-password" value={token} onChange={(e) => setToken(e.target.value)} />
-            </label>
-          )}
           <div className="mt-5 space-y-3">
             {error && <Notice tone="bad">{error}</Notice>}
             {status && <Notice tone={status.tone}>{status.msg}</Notice>}

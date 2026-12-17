@@ -16,8 +16,6 @@ python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-export AQUASUN_DEVICE_KEY="pick-a-long-random-string"   # must match DEVICE_KEY in firmware
-export AQUASUN_ADMIN_TOKEN="another-secret"             # required to change settings
 python main.py                                          # listens on 0.0.0.0:8000
 ```
 
@@ -29,8 +27,6 @@ Allow incoming TCP port 8000 in the server's firewall if needed.
 
 | Environment variable | Default | Meaning |
 |---|---|---|
-| `AQUASUN_DEVICE_KEY` | `change-me-device-key` | Shared secret with the ESP32 |
-| `AQUASUN_ADMIN_TOKEN` | *(empty = no protection)* | Token for saving settings |
 | `AQUASUN_DB` | `aquasun.db` | SQLite file path |
 | `AQUASUN_DEVICE_ID` | `aquasun_001` | Device shown in the dashboard |
 | `AQUASUN_HOST` / `AQUASUN_PORT` | `0.0.0.0` / `8000` | Listen address |
@@ -51,8 +47,6 @@ After=network-online.target
 
 [Service]
 WorkingDirectory=/home/pi/AquaSun/backend
-Environment=AQUASUN_DEVICE_KEY=...
-Environment=AQUASUN_ADMIN_TOKEN=...
 ExecStart=/home/pi/AquaSun/backend/.venv/bin/python main.py
 Restart=always
 
@@ -66,7 +60,6 @@ WantedBy=multi-user.target
 
 1. Open the project root folder in VS Code with PlatformIO.
 2. Edit `include/config.h`:
-   * `DEVICE_KEY` → same value as `AQUASUN_DEVICE_KEY`.
    * `DEFAULT_BACKEND_URL` → `http://<server-ip>:8000` (can also be set in the portal).
    * `INA226_SHUNT_OHM`, `INA226_MAX_CURRENT_A` → **check the shunt marking on your module**.
    * `WIFI_PORTAL_PASSWORD` → your own (8+ characters).

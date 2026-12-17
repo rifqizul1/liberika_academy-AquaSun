@@ -6,9 +6,9 @@
 cd backend && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m pytest -q
 ```
 
-These cover device-key auth, input validation, energy deltas across reboots,
-exclusion of offline-sensor samples from statistics, config versioning and
-admin auth, history pagination, CSV export and WebSocket push.
+These cover input validation, energy deltas across reboots, exclusion of
+offline-sensor samples from statistics, config versioning and validation,
+history pagination and CSV export.
 
 Firmware: `pio run` must build without errors.
 
@@ -70,7 +70,6 @@ Firmware: `pio run` must build without errors.
 | Symptom | Likely cause / fix |
 |---|---|
 | `[NET] POST failed: -1 connection refused` | Wrong backend URL/IP, backend not running, firewall blocking port 8000 |
-| `POST failed: 401` | `DEVICE_KEY` ≠ `AQUASUN_DEVICE_KEY` |
 | `POST failed: 422` | Value out of range, e.g. voltage > 40 V. See the backend log for details |
 | `[INA226] not found on I2C` | SDA/SCL swapped, no 3V3/GND, wrong address (A0/A1 jumpers) |
 | Current reads ~10× off | Shunt value in `config.h` doesn't match the module (R100 vs R010) |

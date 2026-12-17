@@ -8,8 +8,6 @@
 // ===================== DEVICE =====================
 #define DEVICE_ID            "aquasun_001"
 #define FIRMWARE_VERSION     "1.0.0"
-// Shared secret sent as X-Device-Key. Must match AQUASUN_DEVICE_KEY on the backend.
-#define DEVICE_KEY           "change-me-device-key"
 // Default backend base URL. Can be overridden in the Wi-Fi setup portal
 // (stored in NVS), so changing the backend host does not require re-flashing.
 #define DEFAULT_BACKEND_URL  "http://192.168.1.100:8000"

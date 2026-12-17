@@ -4,9 +4,6 @@ from fastapi.testclient import TestClient
 from app import db
 from app.main import create_app
 
-KEY = {"X-Device-Key": "k"}
-
-
 def sample(**kw):
     base = dict(device_id="aquasun_001", boot_id=1, uptime_ms=1000, voltage=6.0, current=0.5,
                 power=3.0, shunt_voltage_mv=50.0, energy_wh=0.0, ldr_1=2000, ldr_2=1900,
@@ -17,23 +14,18 @@ def sample(**kw):
 
 @pytest.fixture
 def client(tmp_path):
-    app = create_app(db_path=str(tmp_path / "t.db"), device_key="k", admin_token="admin",
-                     static_dir=str(tmp_path / "none"))
+    app = create_app(db_path=str(tmp_path / "t.db"), static_dir=str(tmp_path / "none"))
     return TestClient(app)
 
 
 def post(client, **kw):
-    r = client.post("/api/telemetry", json=sample(**kw), headers=KEY)
+    r = client.post("/api/telemetry", json=sample(**kw))  # no key/header needed
     assert r.status_code == 200, r.text
     return r.json()
 
 
-def test_rejects_bad_device_key(client):
-    assert client.post("/api/telemetry", json=sample(), headers={"X-Device-Key": "x"}).status_code == 401
-
-
 def test_rejects_out_of_range(client):
-    r = client.post("/api/telemetry", json=sample(servo_angle=500), headers=KEY)
+    r = client.post("/api/telemetry", json=sample(servo_angle=500))
     assert r.status_code == 422
 
 
@@ -60,12 +52,11 @@ def test_offline_sensor_values_are_null_and_excluded(client):
     assert today["peak_power"] == 4.0 and today["avg_voltage"] == 8.0 and today["samples"] == 1
 
 
-def test_config_roundtrip_and_auth(client):
+def test_config_roundtrip(client):
     assert post(client)["config"] is None  # nothing configured yet
     cfg = client.get("/api/config").json()["config"]
     cfg["servo_max_angle"] = 150
-    assert client.put("/api/config", json=cfg).status_code == 401
-    r = client.put("/api/config", json=cfg, headers={"X-Admin-Token": "admin"})
+    r = client.put("/api/config", json=cfg)  # no token needed
     assert r.status_code == 200
     resp = post(client)
     assert resp["config_version"] == r.json()["config_version"]
@@ -75,7 +66,7 @@ def test_config_roundtrip_and_auth(client):
 def test_config_validation(client):
     cfg = client.get("/api/config").json()["config"]
     bad = {**cfg, "servo_min_angle": 100, "servo_max_angle": 90}
-    assert client.put("/api/config", json=bad, headers={"X-Admin-Token": "admin"}).status_code == 422
+    assert client.put("/api/config", json=bad).status_code == 422
 
 
 def test_history_pagination_and_csv(client):

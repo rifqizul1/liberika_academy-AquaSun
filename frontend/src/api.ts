@@ -96,7 +96,6 @@ export interface ConfigResponse {
   config: DeviceConfig;
   is_default: boolean;
   device_config_version: number | null;
-  admin_token_required: boolean;
 }
 
 export class ApiError extends Error {
@@ -140,10 +139,10 @@ export const api = {
     request<HistoryResponse>(`/api/history${query({ ...f, page, page_size: pageSize })}`),
   csvUrl: (f: RangeFilter) => `/api/history.csv${query({ ...f })}`,
   config: () => request<ConfigResponse>("/api/config"),
-  saveConfig: (cfg: DeviceConfig, adminToken: string) =>
+  saveConfig: (cfg: DeviceConfig) =>
     request<{ config_version: number }>("/api/config", {
       method: "PUT",
-      headers: { "Content-Type": "application/json", "X-Admin-Token": adminToken },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(cfg),
     }),
 };

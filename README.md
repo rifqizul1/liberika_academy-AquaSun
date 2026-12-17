@@ -164,7 +164,6 @@ Buka file **`include/config.h`** lalu ubah bagian berikut:
 
 | Pengaturan | Nilai awal | Ubah menjadi |
 |---|---|---|
-| `DEVICE_KEY` | `"change-me-device-key"` | Kata sandi bebas, misalnya `"aquasun-rahasia-123"`. **Catat**, nanti dipakai lagi di server. |
 | `DEFAULT_BACKEND_URL` | `"http://192.168.1.100:8000"` | Alamat IP laptop/PC yang menjalankan server (cara cari IP ada di [langkah 7](#cara-mencari-ip-server)). Bisa juga diisi nanti lewat portal Wi-Fi. |
 | `WIFI_PORTAL_PASSWORD` | `"aquasun123"` | Kata sandi hotspot setup milikmu sendiri (minimal 8 karakter). |
 | `INA226_SHUNT_OHM` | `0.100f` | Lihat tulisan resistor besar di modul INA226: **R100** → `0.100f`, **R010** → `0.010f`. |
@@ -305,20 +304,15 @@ Linux / macOS:
 
 ```bash
 cd ~/Documents/PlatformIO/Projects/AquaSun/backend
-AQUASUN_DEVICE_KEY=aquasun-rahasia-123 AQUASUN_ADMIN_TOKEN=admin-ku .venv/bin/python main.py
+.venv/bin/python main.py
 ```
 
 Windows (PowerShell):
 
 ```powershell
 cd $HOME\Documents\PlatformIO\Projects\AquaSun\backend
-$env:AQUASUN_DEVICE_KEY="aquasun-rahasia-123"
-$env:AQUASUN_ADMIN_TOKEN="admin-ku"
 .venv\Scripts\python main.py
 ```
-
-- Ganti `aquasun-rahasia-123` dengan `DEVICE_KEY` yang kamu isi di `include/config.h`.
-- Ganti `admin-ku` dengan kata sandi admin pilihanmu (dipakai saat menyimpan pengaturan dari dashboard).
 
 Server siap jika muncul:
 
@@ -329,9 +323,6 @@ INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
 Lalu buka **http://localhost:8000** di browser. **Biarkan terminal tetap
 terbuka** selama dashboard dipakai; menutup terminal = mematikan server.
 Untuk mematikan server, tekan **Ctrl + C** di terminal tersebut.
-
-> **Penting:** `AQUASUN_DEVICE_KEY` harus **sama persis** dengan `DEVICE_KEY` di
-> `include/config.h`. Jika berbeda, data dari ESP32 akan ditolak.
 
 > **Alternatif: mengaktifkan venv.** Daripada mengetik `.venv/bin/python`, kamu bisa
 > menjalankan `source .venv/bin/activate` (Windows: `.venv\Scripts\Activate.ps1`)
@@ -351,7 +342,7 @@ Butuh **dua terminal yang berjalan bersamaan**
 
 ```bash
 cd ~/Documents/PlatformIO/Projects/AquaSun/backend
-AQUASUN_DEVICE_KEY=aquasun-rahasia-123 AQUASUN_ADMIN_TOKEN=admin-ku .venv/bin/python main.py
+.venv/bin/python main.py
 ```
 
 **Terminal 2 — dashboard mode development:**
@@ -390,11 +381,11 @@ mode biasa (port 8000). Backend tidak perlu dimatikan — cukup refresh browser.
 
 ### 5.4 Pengaturan server lain (opsional)
 
-Ditulis di depan perintah menjalankan backend, sama seperti `AQUASUN_DEVICE_KEY`:
+Ditulis di depan perintah menjalankan backend, contoh: `AQUASUN_PORT=9000 .venv/bin/python main.py`.
 
 | Variabel | Nilai awal | Fungsi |
 |---|---|---|
-| `AQUASUN_PORT` | `8000` | Port server. Contoh: `AQUASUN_PORT=9000 ... .venv/bin/python main.py` |
+| `AQUASUN_PORT` | `8000` | Port server |
 | `AQUASUN_DB` | `aquasun.db` | Lokasi file database (default di folder `backend`) |
 | `AQUASUN_DEVICE_ID` | `aquasun_001` | ID perangkat yang ditampilkan (harus sama dengan `DEVICE_ID` di `config.h`) |
 
@@ -449,7 +440,7 @@ Setelah server berjalan, buka browser (Chrome, Firefox, Edge, Safari):
 |---|---|
 | **Dashboard** | Tegangan, arus, daya input (gabungan panel + generator), energi hari ini; status ESP32/Wi-Fi/INA226; posisi panel & sensor cahaya; grafik (1 jam – 7 hari); statistik energi harian/mingguan/bulanan |
 | **History & Export** | Tabel riwayat pengukuran dengan filter tanggal, dan tombol **Export CSV** (bisa dibuka di Excel) |
-| **Device Settings** | Mengubah sudut servo, sensitivitas LDR, interval kirim data, dll. Klik **Save to device** (perlu admin token); ESP32 menerapkannya pada pengiriman data berikutnya |
+| **Device Settings** | Mengubah sudut servo, sensitivitas LDR, interval kirim data, dll. Klik **Save to device**; ESP32 menerapkannya pada pengiriman data berikutnya |
 
 Pojok kanan atas menunjukkan status: **Live** (dashboard tersambung ke server)
 dan **ESP32 Online/Offline**. Nilai `—` berarti belum ada data atau sensor tidak terbaca.
@@ -480,14 +471,13 @@ Klik **Save to device** setelah setiap perubahan.
 |---|---|
 | Upload gagal, port tidak ditemukan | Kabel USB hanya untuk charge → ganti kabel data. Windows: pasang driver CP210x/CH340. Linux: tambahkan user ke grup port serial (`sudo usermod -aG uucp $USER` di Arch, `dialout` di Ubuntu/Debian), lalu logout-login. |
 | Upload macet di `Connecting....` | Tahan tombol **BOOT** di ESP32 saat upload dimulai. |
-| Dashboard: "No telemetry received yet" | ESP32 belum tersambung Wi-Fi, **Backend URL** salah, atau `DEVICE_KEY` beda dengan `AQUASUN_DEVICE_KEY`. Cek Serial Monitor: `[NET] POST failed: 401` = key beda; angka negatif = server tidak terjangkau (cek IP & firewall). |
+| Dashboard: "No telemetry received yet" | ESP32 belum tersambung Wi-Fi atau **Backend URL** salah. Cek Serial Monitor: `[NET] POST failed:` dengan angka negatif = server tidak terjangkau (cek IP server, firewall port 8000, dan pastikan satu jaringan Wi-Fi). |
 | ESP32 Offline padahal sebelumnya Online | ESP32 mati / Wi-Fi putus / server berganti IP. Angka di dashboard adalah data terakhir. |
 | Tegangan/arus tampil `—` | INA226 tidak terbaca → periksa kabel SDA, SCL, VCC, GND. |
 | Arus mentok di ±0,8 A | Arus panel + generator melebihi batas shunt R100 → ganti shunt R010 dan ubah `config.h`. |
 | Arus tetap 0 saat generator diputar | Periksa dioda bridge & dioda D2 (arah katoda), dan pastikan tegangan generator lebih dari ±1 V: arusnya melewati 3 dioda Schottky (2 di bridge + D2) yang masing-masing "memakan" ±0,3–0,4 V. |
 | Motor/generator berputar sendiri saat panel terkena cahaya | Dioda D2 belum terpasang atau terbalik — arus panel mengalir balik ke motor. |
 | Servo bergetar / ESP32 restart sendiri | Servo diberi daya dari ESP32 → pakai 5 V terpisah + kapasitor, dan satukan GND. |
-| Simpan pengaturan: "Admin token is wrong" | Isi admin token sama dengan `AQUASUN_ADMIN_TOKEN` saat menyalakan server. |
 | `npm` / `python` tidak dikenal | Software belum terpasang atau belum masuk PATH → pasang ulang (lihat [bagian 1](#1-yang-perlu-disiapkan)), lalu buka terminal baru. |
 
 Panduan pengujian lebih lengkap: **[docs/testing.md](docs/testing.md)**.
@@ -523,14 +513,14 @@ Contoh di bawah memakai Linux/macOS; untuk Windows lihat catatan di bawah tabel.
 |---|---|---|
 | Buat virtual environment | `python3 -m venv .venv` | Pertama kali |
 | Pasang library | `.venv/bin/pip install -r requirements.txt` | Pertama kali |
-| Jalankan server | `AQUASUN_DEVICE_KEY=... AQUASUN_ADMIN_TOKEN=... .venv/bin/python main.py` | Setiap kali mau memakai dashboard |
+| Jalankan server | `.venv/bin/python main.py` | Setiap kali mau memakai dashboard |
 | Pasang library tes | `.venv/bin/pip install -r requirements-dev.txt` | Sekali, sebelum menjalankan tes |
 | Jalankan tes | `.venv/bin/python -m pytest` | Setelah mengubah kode backend |
 | Mulai dari database kosong | Matikan server, hapus file `aquasun.db`, lalu jalankan server lagi | Jika ingin menghapus semua data lama |
 
 **Windows:** ganti `.venv/bin/` dengan `.venv\Scripts\`, `python3` dengan
-`python`, dan isi variabel lingkungan dengan `$env:NAMA="nilai"` di baris
-terpisah sebelum menjalankan `.venv\Scripts\python main.py`.
+`python`. Pengaturan opsional (misalnya port) diisi dengan `$env:AQUASUN_PORT="9000"`
+di baris terpisah sebelum menjalankan `.venv\Scripts\python main.py`.
 
 ### Urutan singkat dari nol sampai dashboard tampil
 
@@ -550,7 +540,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
 # 4. Jalankan server (setiap kali)
-AQUASUN_DEVICE_KEY=aquasun-rahasia-123 AQUASUN_ADMIN_TOKEN=admin-ku .venv/bin/python main.py
+.venv/bin/python main.py
 
 # 5. Buka http://localhost:8000 di browser
 # 6. Hubungkan ESP32 ke Wi-Fi lewat hotspot "AquaSun-Setup" (bagian 6)
@@ -563,7 +553,7 @@ AQUASUN_DEVICE_KEY=aquasun-rahasia-123 AQUASUN_ADMIN_TOKEN=admin-ku .venv/bin/py
 ```
 AquaSun/
 ├── platformio.ini        Pengaturan build PlatformIO (board, library)
-├── include/config.h      Konfigurasi firmware (pin, INA226, key, Wi-Fi)
+├── include/config.h      Konfigurasi firmware (pin, INA226, portal Wi-Fi)
 ├── src/                  Kode firmware ESP32
 ├── backend/              Server Python (FastAPI) + database SQLite
 ├── frontend/             Kode dashboard (React)
@@ -587,12 +577,12 @@ AquaSun/
 
 | Method | Path | Fungsi |
 |---|---|---|
-| POST | `/api/telemetry` | ESP32 mengirim data (header `X-Device-Key`); balasan berisi config |
+| POST | `/api/telemetry` | ESP32 mengirim data; balasan berisi config |
 | GET | `/api/latest` | Data terbaru & status online |
 | GET | `/api/series?range=1h\|6h\|24h\|7d` | Data grafik |
 | GET | `/api/stats` | Statistik energi |
 | GET | `/api/history?start&end&page&page_size` | Riwayat (per halaman) |
 | GET | `/api/history.csv?start&end` | Ekspor CSV |
-| GET/PUT | `/api/config` | Pengaturan perangkat (PUT perlu header `X-Admin-Token`) |
+| GET/PUT | `/api/config` | Pengaturan perangkat |
 | WS | `/ws` | Data live ke dashboard |
 | GET | ESP32 `:8080/status` | Status lokal ESP32 |

@@ -15,7 +15,7 @@
  │   applies config from the POST response (NVS)   │
  │   GET :8080/status  (local debug JSON)          │
  └───────────────────────┬─────────────────────────┘
-                         │ HTTP + X-Device-Key
+                         │ HTTP POST (JSON)
  ┌───────────── Backend (FastAPI + SQLite) ────────┐
  │ ingest → energy delta → INSERT → WebSocket push │
  │ REST: latest, series, stats, history, CSV, cfg  │
@@ -121,8 +121,8 @@ the browser receives about 360 points per chart.
 
 ## Security model
 
-* Device → backend: shared key in `X-Device-Key` (constant-time compare).
-* Settings changes: `X-Admin-Token` when `AQUASUN_ADMIN_TOKEN` is set.
-* Read-only dashboard endpoints have no login: the system is meant for a
-  trusted LAN. Do not expose port 8000 to the internet without a reverse proxy
+* No authentication: the ESP32 posts telemetry without a key and the dashboard
+  saves settings without a token. Anyone on the same network can send data
+  and change device settings. Input is still validated (ranges, types).
+* The system is meant for a trusted LAN. Do not expose port 8000 to the internet without a reverse proxy
   with authentication and HTTPS.

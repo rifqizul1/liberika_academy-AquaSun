@@ -107,7 +107,6 @@ void sendTelemetry() {
     return;
   }
   http.addHeader("Content-Type", "application/json");
-  http.addHeader("X-Device-Key", DEVICE_KEY);
   lastHttpCode = http.POST(payload);
   if (lastHttpCode == 200) {
     sentOk++;
